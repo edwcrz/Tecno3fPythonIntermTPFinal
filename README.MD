@@ -105,75 +105,84 @@ git rm -r --cached .venv
 git rm --cached pasteleria.db
 git commit -m "Quitar entorno y base del repositorio"
 Google Drive: si el proyecto vive en una carpeta sincronizada, el `.venv` genera miles de archivos y puede dejar versiones viejas o en conflicto. Conviene trabajar en una carpeta local fuera de Drive.
-Estructura del proyecto
-proyecto/
-├── main.py			# Levanta la API (FastAPI + uvicorn)
-├── run_gui.py			# Levanta la interfaz de escritorio
-├── seed.py			# Carga de datos de ejemplo vía API
-├── check_db.py		# Diagnóstico de la base (solo lectura)
-├── requirements.txt
-├── .gitignore
-├── README.md
-├── app/			# BACKEND
-│   ├── database.py		# Conexión SQLite e init_db()
-│   ├── models/		# Solo SQL
-│   ├── controllers/		# Reglas de negocio y transacciones
-│   ├── routes/			# Endpoints finitos
-│   └── views/			# Schemas Pydantic
-└── frontend/			# FRONTEND
-    ├── app.py			# Ventana principal (sidebar + vistas)
-    ├── config.py		# URL de la API, tema y colores
-    ├── services/		# Acceso HTTP, un servicio por pantalla
-    ├── components/		# Formularios, tarjetas, sidebar, helpers
-    └── views/			# Pantallas: Productos, Clientes, Pedidos
-Todas las carpetas llevan un `__init__.py`.
-`app/views/__init__.py` debe estar vacío.
-Arquitectura del Backend
-Request → Route → Controller → Model → SQLite
-•	Route: Recibe, valida con el schema, delega y responde
-•	Controller: Reglas de negocio, validaciones, `commit`/`rollback`
-•	Model: Consultas SQL parametrizadas
-•	Schema: Forma de entrada y salida (Pydantic)
-Modelo de datos
-Product: Catálogo, stock físico y reserved_stock
-payment_method: Método de pago y `overload` (recargo como fracción: 0.10 = 10%) |
-product_payment: Precio base de un producto (un solo precio por producto) |
-customer: Datos del cliente
-customer_address: Direcciones de entrega (una o varias por cliente)
-orders: Cabecera del pedido: estado, método de pago, total
-order_detail: Líneas del pedido: quantity, unit_price, subtotal
-Reglas de negocio
-Sin stock no se vende. Disponible = `stock - reserved_stock`.
-Para vender, el cliente debe existir, tener email y al menos una dirección.
-Precio final = precio base × (1 + `overload`). Efectivo, transferencia y QR: 0%. Débito: 5%. Crédito: 10%.
-El precio es una foto: `unit_price`, `subtotal` y `total` se guardan al momento de la compra y no cambian si el precio sube después.
-La dirección no se copia al pedido: se lee del cliente.
-Estados: 
-Pending → Confirmed
-Pending → Cancelled
-Los estados finales no retroceden.
-•	Pending: reserva stock.
-•	Confirmed:  descuenta stock físico y libera la reserva.
-•	Cancelled: libera la reserva.
-Crear un pedido es todo o nada: si un ítem falla se hace `rollback`, sin pedido ni reservas a medias.
-No se borra el historial: un producto o cliente con pedidos no se elimina (409).
-El stock solo cambia por reposición (`POST /product/{id}/stock`) o por pedidos.
-Métodos principales
-Models (`app/models/`)
-Todos reciben una `sqlite3.Connection` y usan parámetros `?`.
-•	ProductModel: 
-•	get_all, 
-•	get_by_id, 
-•	exists_name_size, 
-•	search_like, 
-•	create, 
-•	update, 
-•	reserve_stock, 
-•	confirm_reserved_stock, 
-•	release_reserved_stock, 
-•	increase_stock, 
-•	delete
-•	PaymentMethodModel: 
+
+##### Estructura del proyecto
+##### proyecto/
+##### ├── main.py			# Levanta la API (FastAPI + uvicorn)
+##### ├── run_gui.py			# Levanta la interfaz de escritorio
+##### ├── seed.py			# Carga de datos de ejemplo vía API
+##### ├── check_db.py		# Diagnóstico de la base (solo lectura)
+##### ├── requirements.txt
+##### ├── .gitignore
+##### ├── README.md
+##### ├── app/			# BACKEND
+##### │   ├── database.py		# Conexión SQLite e init_db()
+##### │   ├── models/		# Solo SQL
+##### │   ├── controllers/		# Reglas de negocio y transacciones
+##### │   ├── routes/			# Endpoints finitos
+##### │   └── views/			# Schemas Pydantic
+##### └── frontend/			# FRONTEND
+#####     ├── app.py			# Ventana principal (sidebar + vistas)
+#####     ├── config.py		# URL de la API, tema y colores
+#####     ├── services/		# Acceso HTTP, un servicio por pantalla
+#####     ├── components/		# Formularios, tarjetas, sidebar, helpers
+#####     └── views/			# Pantallas: Productos, Clientes, Pedidos
+##### Todas las carpetas llevan un `__init__.py`.
+##### `app/views/__init__.py` debe estar vacío.
+
+##### Arquitectura del Backend
+##### Request → Route → Controller → Model → SQLite
+##### •	Route: Recibe, valida con el schema, delega y responde
+##### •	Controller: Reglas de negocio, validaciones, `commit`/`rollback`
+##### •	Model: Consultas SQL parametrizadas
+##### •	Schema: Forma de entrada y salida (Pydantic)
+
+
+##### Modelo de datos
+##### product: Catálogo, stock físico y reserved_stock
+##### payment_method: Método de pago y `overload` (recargo como fracción: 0.10 = 10%) |
+##### product_payment: Precio base de un producto (un solo precio por producto) |
+##### customer: Datos del cliente
+##### customer_address: Direcciones de entrega (una o varias por cliente)
+##### orders: Cabecera del pedido: estado, método de pago, total
+##### order_detail: Líneas del pedido: quantity, unit_price, subtotal
+
+
+##### Reglas de negocio
+##### Sin stock no se vende. Disponible = `stock - reserved_stock`.
+##### Para vender, el cliente debe existir, tener email y al menos una dirección.
+##### Precio final = precio base × (1 + `overload`). Efectivo, transferencia y QR: 0%. Débito: 5%. Crédito: 10%.
+##### El precio es una foto: `unit_price`, `subtotal` y `total` se guardan al momento de la compra y no cambian si el precio sube después.
+##### La dirección no se copia al pedido: se lee del cliente.
+
+##### Estados: 
+##### Pending → Confirmed
+##### Pending → Cancelled
+##### Los estados finales no retroceden.
+##### •	Pending: reserva stock.
+##### •	Confirmed:  descuenta stock físico y libera la reserva.
+##### •	Cancelled: libera la reserva.
+##### Crear un pedido es todo o nada: si un ítem falla se hace `rollback`, sin pedido ni reservas a medias.
+##### No se borra el historial: un producto o cliente con pedidos no se elimina (409).
+##### El stock solo cambia por reposición (`POST /product/{id}/stock`) o por pedidos.
+
+##### Métodos principales
+##### Models (`app/models/`)
+##### Todos reciben una `sqlite3.Connection` y usan parámetros `?`.
+##### •	ProductModel: 
+##### •	get_all, 
+##### •	get_by_id, 
+##### •	exists_name_size, 
+##### •	search_like, 
+##### •	create, 
+##### •	update, 
+##### •	reserve_stock, 
+##### •	confirm_reserved_stock, 
+##### •	release_reserved_stock, 
+##### •	increase_stock, 
+##### •	delete
+
+##### 	PaymentMethodModel: 
 •	get_all,
 •	get_by_id, exists_name, 
 •	create, 
