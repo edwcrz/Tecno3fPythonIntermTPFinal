@@ -1,7 +1,7 @@
 """
 /frontend/views/order_view.py
 Pantalla PEDIDOS. Agrupa dos tablas del backend en dos pestañas:
-- Nuevo pedido: orders + order_detail (cliente, método de pago y varios productos)
+- Nuevo pedido: orders + order_detail (cliente por email, producto/ingrediente por comodín, método de pago)
 - Pedidos: lista con estado, total, ítems y dirección de entrega (leída del cliente)
 Sin stock disponible no se vende; el cliente necesita email y dirección.
 """
@@ -12,9 +12,8 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from frontend.services.order_service import OrderService
-from frontend.services.customer_service import CustomerService
 from frontend.services.product_service import ProductService
-from frontend.components.forms import OrderForm, product_label
+from frontend.components.forms import OrderForm
 from frontend.components.cards import OrderCard
 from frontend.views.base_view import BaseView
 from frontend.config import COLORS
@@ -49,46 +48,42 @@ class OrderView(BaseView):
         self.order_list = ctk.CTkScrollableFrame(tab)
         self.order_list.pack(fill="both", expand=True, padx=10, pady=10)
 
+    def _list_status(self, text: str, is_error: bool = False):
+        self.list_status.configure(text=text,
+                                   text_color=COLORS["status_err"] if is_error else COLORS["status_ok"])
+
+    def _fail(self, err: str):
+        """El error se ve en las dos pestañas."""
+        self.form.set_status(err, is_error=True)
+        self._list_status(err, is_error=True)
+
     # ------------------------------------------------------------------ carga
     def refresh(self):
-        """Se llama cada vez que la vista se muestra: recarga clientes, catálogo y pedidos."""
-        customers, err = CustomerService.list_customers()
-        if err:
-            self.form.set_status(err, is_error=True)
-            return
+        """Se llama cada vez que la vista se muestra: recarga métodos, nombres de productos y pedidos."""
         catalog, err = ProductService.load_catalog()
         if err:
-            self.form.set_status(err, is_error=True)
-            return
+            return self._fail(err)
         orders, err = OrderService.list_orders()
         if err:
-            self.form.set_status(err, is_error=True)
-            return
+            return self._fail(err)
 
-        # self.products = catalog["products"]
-        # can_buy = [c for c in customers if CustomerService.sale_status(c)[0]]
-        # sellable = [p for p in self.products if p["base_price"] is not None and p["available"] > 0]
-        # self.form.set_options(can_buy, sellable, catalog["methods"])
-        # self._render_orders(orders)
         self.products = catalog["products"]
-        self.form.set_options(catalog["methods"])
+        self.form.set_options(catalog["methods"])     # solo métodos: cliente y productos se buscan
         self._render_orders(orders)
 
     def _render_orders(self, orders: List[Dict]):
         for widget in self.order_list.winfo_children():
             widget.destroy()
         if not orders:
-            ctk.CTkLabel(self.order_list, text="No hay pedidos registrados.", text_color=COLORS["muted_text"]).pack(pady=20)
+            ctk.CTkLabel(self.order_list, text="No hay pedidos registrados.",
+                         text_color=COLORS["muted_text"]).pack(pady=20)
             return
         names = {p["product_id"]: f"{p['name']} ({p['size']})" for p in self.products}
-        options = {product_label(p): p for p in self.products
-                   if p["base_price"] is not None and p["available"] > 0}
         for order in orders:
-            card = OrderCard(self.order_list, order=order, product_names=names, product_options=options, on_confirm=self.handle_confirm, on_cancel=self.handle_cancel, on_add_item=self.handle_add_item, on_remove_item=self.handle_remove_item)
+            card = OrderCard(self.order_list, order=order, product_names=names,
+                             on_confirm=self.handle_confirm, on_cancel=self.handle_cancel,
+                             on_add_item=self.handle_add_item, on_remove_item=self.handle_remove_item)
             card.pack(fill="x", padx=5, pady=5)
-
-    def _list_status(self, text: str, is_error: bool = False):
-        self.list_status.configure(text=text, text_color=COLORS["status_err"] if is_error else COLORS["status_ok"])
 
     # ------------------------------------------------------------------ pedidos
     def handle_create(self, customer_id: int, method_id: int, communication: Optional[str], items: List[Dict]):

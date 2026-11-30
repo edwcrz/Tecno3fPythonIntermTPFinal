@@ -149,5 +149,4 @@ class ProductModel:
             clauses.append(f"({ors})")
             params.extend([pattern] * len(fields))
         where = " AND ".join(clauses) or "1=1"
-        return conn.execute(
-            f"SELECT {COLUMNS} FROM product WHERE {where} ORDER BY name, size;", params).fetchall()
+        return conn.execute(f"SELECT {COLUMNS} FROM product WHERE {where} ORDER BY name, size;", params).fetchall()
