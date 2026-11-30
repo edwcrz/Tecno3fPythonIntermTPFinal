@@ -62,8 +62,3 @@ Síntoma	Causa probable
 500 con ResponseValidationError	Un schema no coincide con lo que devuelve el controller (revisá country, available, total)
 422 donde esperabas 409	Falló el schema de Pydantic antes de llegar al controller; mirá el campo en el detalle
 ConnectionError en seed.py	Backend apagado o puerto distinto
-5. Reiniciar de cero
-
-Parás el backend, borrás pasteleria.db, lo levantás de nuevo y corrés python seed.py. Las pruebas 2 a 27 se pueden repetir tal cual, porque los IDs vuelven a ser los mismos.
-
-Cuando pasen todas, seguimos con el frontend: servicios y formularios de las tres pantallas (Productos con precios, Clientes con direcciones y Pedidos con ítems). Si alguna prueba te falla, pegame el error de la terminal y la respuesta de /docs, y lo resolvemos antes de avanzar.
